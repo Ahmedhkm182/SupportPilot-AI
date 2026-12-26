@@ -69,15 +69,6 @@ Ingests knowledge-base documents, creates embeddings, retrieves relevant passage
 | POST | `/api/ai/ask` | Ask a RAG question |
 | POST | `/api/ai/agent` | Run the read-only assistant |
 
-## Five-day roadmap
-
-- [ ] Day 1 — Ticket API, EF Core, SQL Server and API checks
-- [ ] Day 2 — Kafka events and SignalR updates
-- [ ] Day 3 — Document ingestion, embeddings and RAG
-- [ ] Day 4 — AI assistant with read-only tools
-- [ ] Day 5 — Docker Compose, tests and documentation
-- [ ] Later — Angular dashboard, ticket workspace and AI chat
-
 ## Local development
 
 Setup and run instructions will be added as the services are implemented. The planned local environment uses Docker Compose and an LLM/embedding provider. Keep provider credentials in local environment variables and out of version control.
