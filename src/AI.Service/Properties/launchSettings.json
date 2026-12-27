@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "AI.Service": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Support__BaseUrl": "http://localhost:5080/",
+        "Kafka__BootstrapServers": "localhost:29092"
+      },
+      "applicationUrl": "http://localhost:5081"
+    }
+  }
+}

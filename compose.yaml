@@ -1,0 +1,70 @@
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${SQL_PASSWORD:?Set SQL_PASSWORD in .env}"
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sql2025-data:/var/opt/mssql
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "127.0.0.1:29092:29092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+  support-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.support
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Support: "Server=sql,1433;Database=SupportPilot;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True"
+      Kafka__BootstrapServers: kafka:9092
+    ports:
+      - "127.0.0.1:5080:8080"
+    depends_on:
+      - sql
+      - kafka
+  ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.ai
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: 8080
+      ConnectionStrings__Knowledge: "Server=sql,1433;Database=SupportPilotKnowledge;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True"
+      Support__BaseUrl: http://support-api:8080/
+      Kafka__BootstrapServers: kafka:9092
+      AI__ApiKey: "${AI_API_KEY:-}"
+      AI__BaseUrl: "${AI_BASE_URL:-https://api.openai.com/v1}"
+      AI__ChatModel: "${AI_CHAT_MODEL:-gpt-4o-mini}"
+      AI__EmbeddingModel: "${AI_EMBEDDING_MODEL:-text-embedding-3-small}"
+    ports:
+      - "127.0.0.1:5081:8080"
+    depends_on:
+      sql:
+        condition: service_started
+      kafka:
+        condition: service_started
+      support-api:
+        condition: service_started
+volumes:
+  sql2025-data:
+  kafka-data:

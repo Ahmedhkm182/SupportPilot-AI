@@ -1,0 +1,33 @@
+using Microsoft.EntityFrameworkCore;
+using Support.Api.Domain;
+
+namespace Support.Api.Data;
+
+public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options) : DbContext(options)
+{
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<TicketMessage> TicketMessages => Set<TicketMessage>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<OutboxMessage>(entity =>
+        {
+            entity.Property(x => x.EventType).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Payload).IsRequired();
+            entity.HasIndex(x => x.PublishedAt);
+        });
+        modelBuilder.Entity<Ticket>(entity =>
+        {
+            entity.Property(x => x.Subject).HasMaxLength(200).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+            entity.HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.TicketId);
+        });
+        modelBuilder.Entity<TicketMessage>(entity =>
+        {
+            entity.Property(x => x.Author).HasMaxLength(100).IsRequired();
+            entity.Property(x => x.Body).HasMaxLength(4000).IsRequired();
+        });
+    }
+}

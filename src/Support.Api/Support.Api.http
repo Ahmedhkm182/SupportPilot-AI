@@ -1,0 +1,35 @@
+@host = http://localhost:5080
+
+GET {{host}}/health
+
+###
+POST {{host}}/api/tickets
+Content-Type: application/json
+
+{
+  "subject": "Refund request",
+  "description": "I would like to return my order."
+}
+
+###
+GET {{host}}/api/tickets
+
+###
+GET {{host}}/api/tickets/1
+
+###
+POST {{host}}/api/tickets/1/messages
+Content-Type: application/json
+
+{
+  "author": "Customer",
+  "body": "The item is unopened."
+}
+
+###
+PATCH {{host}}/api/tickets/1/status
+Content-Type: application/json
+
+{
+  "status": "InProgress"
+}

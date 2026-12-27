@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "Support + AI",
+    "Projects": [
+      {
+        "Path": "src\\Support.Api\\Support.Api.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\AI.Service\\AI.Service.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

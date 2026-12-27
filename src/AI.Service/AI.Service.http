@@ -1,0 +1,31 @@
+@host = http://localhost:5081
+
+GET {{host}}/health
+
+###
+POST {{host}}/api/knowledge/documents
+Content-Type: application/json
+
+{
+  "title": "Refund policy",
+  "text": "Unopened items can be returned within 14 days of delivery."
+}
+
+###
+POST {{host}}/api/ai/ask
+Content-Type: application/json
+
+{
+  "question": "How long do I have to return an unopened item?"
+}
+
+###
+POST {{host}}/api/ai/agent
+Content-Type: application/json
+
+{
+  "question": "Summarize ticket 1 and find the relevant refund policy."
+}
+
+###
+GET {{host}}/api/ai/summaries/1

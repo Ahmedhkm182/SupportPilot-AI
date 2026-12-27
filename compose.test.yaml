@@ -1,0 +1,13 @@
+services:
+  model-mock:
+    image: node:22-alpine
+    command: ["node", "/app/model-mock.cjs"]
+    volumes:
+      - "./tests/integration/model-mock.cjs:/app/model-mock.cjs:ro"
+  ai-service:
+    environment:
+      AI__ApiKey: local-test
+      AI__BaseUrl: http://model-mock:3000/v1
+    depends_on:
+      model-mock:
+        condition: service_started
