@@ -1,0 +1,10 @@
+services:
+  ai-service:
+    environment:
+      ConnectionStrings__Knowledge: "Server=sql,1433;Database=SupportPilotKnowledgeOllama;User Id=sa;Password=${SQL_PASSWORD};TrustServerCertificate=True"
+      AI__BaseUrl: "http://host.docker.internal:11434/v1"
+      AI__ApiKey: "ollama"
+      AI__ChatModel: "qwen2.5:7b"
+      AI__EmbeddingModel: "nomic-embed-text"
+      AI__EmbeddingDimensions: "768"
+      AI__TimeoutSeconds: "600"

@@ -1,0 +1,46 @@
+<div class="workspace">
+  @if (menuOpen()) {
+    <button class="mobile-scrim" aria-label="Close navigation" (click)="menuOpen.set(false)"></button>
+  }
+  <aside class="sidebar" [class.mobile-open]="menuOpen()">
+    <a class="brand" routerLink="/dashboard" (click)="menuOpen.set(false)">
+      <span class="brand-mark"><sp-icon name="brand" /></span>
+      <span class="brand-name">SupportPilot <b>AI</b><small>Support workspace</small></span>
+    </a>
+    <div class="nav-caption">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      @for (item of navigation; track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active" (click)="menuOpen.set(false)">
+          <sp-icon [name]="item.icon" /><span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+    <div class="nav-caption portal-caption">PORTALS</div>
+    <nav aria-label="Portals">
+      <a routerLink="/portal"><sp-icon name="panel" /><span>Customer portal</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="system-card">
+        <div class="system-title"><sp-icon name="activity" /> System status</div>
+        <div class="system-row"><span>Support API</span><i class="dot" [class.off]="!api.supportHealthy()"></i></div>
+        <div class="system-row"><span>AI Service</span><i class="dot" [class.off]="!api.aiHealthy()"></i></div>
+      </div>
+      <div class="sidebar-footer"><span class="mini-mark"><sp-icon name="brand" /></span><span>SupportPilot workspace</span></div>
+    </div>
+  </aside>
+  <div class="main-area">
+    <header class="topbar">
+      <button class="menu-toggle icon-button" aria-label="Open navigation" (click)="menuOpen.set(true)"><sp-icon name="menu" /></button>
+      <nav class="workspace-breadcrumb" aria-label="Breadcrumb">
+        <a routerLink="/dashboard" class="dashboard-home"><sp-icon name="dashboard" /> Dashboard</a>
+      </nav>
+      <div class="topbar-right">
+        <span class="connection"><i class="dot" [class.off]="!api.live()"></i>{{ api.live() ? 'Live updates' : 'Live offline' }}</span>
+        <span class="top-divider"></span>
+        <span class="avatar" title="Support workspace">SP</span>
+      </div>
+    </header>
+    <main class="content"><router-outlet /></main>
+  </div>
+  @if (ui.ticketDialog()) { <sp-ticket-dialog /> }
+</div>

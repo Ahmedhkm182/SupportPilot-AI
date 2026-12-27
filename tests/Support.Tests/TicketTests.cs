@@ -33,4 +33,36 @@ public class TicketTests
         Assert.Equal(TicketStatus.InProgress, ticket.Status);
         Assert.Throws<ArgumentException>(() => ticket.ChangeStatus((TicketStatus)999));
     }
+
+    [Fact]
+    public void TicketFollowsLifecycleAndCanBeReopened()
+    {
+        var ticket = new Ticket("Delivery", "Late shipment", "C-100", "Customer");
+        Assert.Equal("C-100", ticket.CustomerReference);
+        Assert.Throws<ArgumentException>(() => ticket.ChangeStatus(TicketStatus.Resolved));
+        ticket.ChangeStatus(TicketStatus.InProgress);
+        ticket.ChangeStatus(TicketStatus.Resolved);
+        ticket.ChangeStatus(TicketStatus.Open);
+        Assert.Equal(TicketStatus.Open, ticket.Status);
+    }
+
+    [Fact]
+    public void AssignmentCanBeSetAndCleared()
+    {
+        var ticket = new Ticket("Delivery", "Late shipment");
+        ticket.Assign("Agent A");
+        Assert.Equal("Agent A", ticket.AssignedTo);
+        ticket.Assign(null);
+        Assert.Null(ticket.AssignedTo);
+    }
+
+    [Fact]
+    public void CustomerCanBeLinkedToAnExistingTicket()
+    {
+        var ticket = new Ticket("Delivery", "Late shipment");
+        ticket.SetCustomer(" C-100 ", " Customer ");
+        Assert.Equal("C-100", ticket.CustomerReference);
+        Assert.Equal("Customer", ticket.CustomerName);
+        Assert.Throws<ArgumentException>(() => ticket.SetCustomer(" ", "Customer"));
+    }
 }

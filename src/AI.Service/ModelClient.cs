@@ -6,6 +6,18 @@ namespace AI.Service;
 
 public sealed class ModelClient(IHttpClientFactory clients, IConfiguration config)
 {
+    public int EmbeddingDimensions
+    {
+        get
+        {
+            var setting = config["AI:EmbeddingDimensions"];
+            if (string.IsNullOrWhiteSpace(setting)) return 1536;
+            if (!int.TryParse(setting, out var dimensions) || dimensions is < 1 or > 1998)
+                throw new InvalidOperationException("AI:EmbeddingDimensions must be between 1 and 1998.");
+            return dimensions;
+        }
+    }
+
     private async Task<JsonNode> PostAsync(string path, object body, CancellationToken ct)
     {
         var key = config["AI:ApiKey"];
@@ -28,8 +40,8 @@ public sealed class ModelClient(IHttpClientFactory clients, IConfiguration confi
             input = text
         }, ct);
         var values = result["data"]![0]!["embedding"]!.AsArray().Select(x => x!.GetValue<float>()).ToArray();
-        if (values.Length != 1536)
-            throw new InvalidOperationException("The configured embedding model must return 1536 dimensions.");
+        if (values.Length != EmbeddingDimensions)
+            throw new InvalidOperationException($"The embedding model returned {values.Length} dimensions; expected {EmbeddingDimensions}.");
         return values;
     }
 

@@ -31,7 +31,10 @@ http.createServer(async (req, res) => {
           }
         } catch { res.writeHead(400).end(); return; }
       }
-      const text = input.tools?.length ? 'Mock agent completed both tools.' :
+      const text = input.instructions?.startsWith('Suggest a support response') ?
+        JSON.stringify({ category: 'Billing', priority: 'Normal',
+          draft: 'You can return unopened items within 14 days.', rationale: 'The refund policy applies.' }) :
+        input.tools?.length ? 'Mock agent completed both tools.' :
         typeof input.input === 'string' && input.input.includes('passages') ?
           'Mock answer based on Refund policy, chunk 0.' : 'Mock ticket summary.';
       result = { output: [{ type: 'message', content: [{ type: 'output_text', text }] }] };
@@ -39,4 +42,4 @@ http.createServer(async (req, res) => {
   } else { res.writeHead(404).end(); return; }
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(result));
-}).listen(3000, '0.0.0.0');
+}).listen(Number(process.env.PORT || 3000), '0.0.0.0');

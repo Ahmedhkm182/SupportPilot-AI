@@ -7,7 +7,7 @@ namespace AI.Service;
 public record Passage(Guid DocumentId, string Title, int Chunk, string Text, double Similarity);
 public record IngestResult(Guid Id, string Title, int Chunks);
 
-public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILogger<KnowledgeStore> logger)
+public sealed partial class KnowledgeStore(IConfiguration config, ModelClient model, ILogger<KnowledgeStore> logger)
 {
     private string ConnectionString => config.GetConnectionString("Knowledge")
         ?? @"Server=(localdb)\MSSQLLocalDB;Database=SupportPilotKnowledge;Integrated Security=true";
@@ -58,7 +58,7 @@ public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILo
         }
 
         await using var connection = await OpenAsync(ct);
-        await using var command = new SqlCommand("""
+        await using var command = new SqlCommand($"""
             IF OBJECT_ID(N'dbo.KnowledgeChunks', N'U') IS NULL
             BEGIN
                 CREATE TABLE dbo.KnowledgeChunks (
@@ -66,7 +66,7 @@ public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILo
                     Title nvarchar(200) NOT NULL,
                     ChunkIndex int NOT NULL,
                     Content nvarchar(max) NOT NULL,
-                    Embedding vector(1536) NOT NULL,
+                    Embedding vector({model.EmbeddingDimensions}) NOT NULL,
                     CONSTRAINT PK_KnowledgeChunks PRIMARY KEY (DocumentId, ChunkIndex)
                 );
             END;
@@ -80,6 +80,7 @@ public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILo
             END;
             """, connection);
         await command.ExecuteNonQueryAsync(ct);
+        await InitializePoliciesAsync(connection, ct);
     }
 
     private static string Vector(float[] values) =>
@@ -105,9 +106,9 @@ public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILo
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct);
         for (var i = 0; i < chunks.Length; i++)
         {
-            await using var command = new SqlCommand("""
+            await using var command = new SqlCommand($"""
                 INSERT INTO dbo.KnowledgeChunks(DocumentId,Title,ChunkIndex,Content,Embedding)
-                VALUES (@id,@title,@chunk,@content,CAST(@embedding AS vector(1536)))
+                VALUES (@id,@title,@chunk,@content,CAST(@embedding AS vector({model.EmbeddingDimensions})))
                 """, connection, transaction);
             command.Parameters.Add("@id", SqlDbType.UniqueIdentifier).Value = id;
             command.Parameters.Add("@title", SqlDbType.NVarChar, 200).Value = title;
@@ -124,9 +125,9 @@ public sealed class KnowledgeStore(IConfiguration config, ModelClient model, ILo
     {
         var vector = Vector(await model.EmbedAsync(question, ct));
         await using var connection = await OpenAsync(ct);
-        await using var command = new SqlCommand("""
+        await using var command = new SqlCommand($"""
             SELECT TOP (4) DocumentId,Title,ChunkIndex,Content,
-                VECTOR_DISTANCE('cosine', Embedding, CAST(@vector AS vector(1536))) AS Distance
+                VECTOR_DISTANCE('cosine', Embedding, CAST(@vector AS vector({model.EmbeddingDimensions}))) AS Distance
             FROM dbo.KnowledgeChunks
             ORDER BY Distance
             """, connection);

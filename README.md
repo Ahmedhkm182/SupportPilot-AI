@@ -2,7 +2,7 @@
 
 An AI-assisted customer support platform built with ASP.NET Core. The backend-first MVP combines ticket management, event-driven communication, real-time updates, and retrieval-augmented generation (RAG).
 
-**Status:** The Support API, SignalR hub, Kafka outbox publisher, AI service, and local Compose configuration are implemented. Angular is planned.
+**Status:** The Support API, SignalR hub, Kafka outbox publisher, AI service, Angular workspace, and local Compose configuration are implemented.
 
 ## Goals
 
@@ -16,7 +16,7 @@ An AI-assisted customer support platform built with ASP.NET Core. The backend-fi
 
 ```mermaid
 flowchart LR
-    Client[API client / future Angular app] --> Support[Support API]
+    Client[Angular workspace / API client] --> Support[Support API]
     Client --> AI[AI Service]
     Support --> SQL[(SQL Server)]
     Support --> Kafka[Kafka]
@@ -38,7 +38,7 @@ flowchart LR
 | Real-time | ASP.NET Core SignalR |
 | AI | Embeddings, vector retrieval, LLM, tool calling |
 | Infrastructure | Docker, Docker Compose |
-| Frontend (later) | Angular, TypeScript |
+| Frontend | Angular, TypeScript, SCSS, SignalR client |
 
 ## Services
 
@@ -70,6 +70,32 @@ Ingests knowledge-base documents, creates embeddings, retrieves relevant passage
 | POST | `/api/ai/agent` | Run the read-only assistant |
 
 ## Local development
+
+### Angular workspace
+
+Start SQL Server, Kafka, the Support API and AI service as described below. In a separate terminal run
+
+```powershell
+cd frontend/support-pilot
+npm ci
+npm start
+```
+
+Open [http://127.0.0.1:4200](http://127.0.0.1:4200). The development proxy forwards `/support` to port 5080 and `/ai-service` to port 5081, including SignalR WebSocket traffic. The frontend runs separately from Docker Compose.
+
+The workspace includes a live dashboard, ticket creation and management, an AI chat with knowledge and agent modes, and text document ingestion. AI requests require a configured model provider. Chat history is kept in the current page session.
+
+### Customer portal and ticket lifecycle
+
+Open `/portal` for the customer experience and `/dashboard` for the staff workspace. The portal uses a local demo profile, initially `C-DEMO`. Change the profile to a matching customer reference to view associated requests. Staff can link older tickets to a customer from the ticket details page.
+
+Customers submit requests and reply to staff. Staff can assign an agent and move tickets from Open to In progress to Resolved. A resolved request can be reopened. SignalR refreshes both views when a ticket changes.
+
+This is a workflow demonstration. The demo profile is stored in the browser and does not establish a verified customer identity. The application does not yet have a separate policy review and publishing workflow.
+
+Restart the Support API after updating the code. Development startup adds the nullable customer and assignment columns to existing databases. Existing tickets remain unlinked until a customer is selected in the staff workspace.
+
+From `frontend/support-pilot`, run `npm run build` for a production bundle and `npm test -- --watch=false` for unit tests. A production deployment must provide equivalent API routing for the two proxy prefixes.
 
 ### Run both services in Visual Studio
 
@@ -139,7 +165,7 @@ The SQL Server 2025 container uses a new `sql2025-data` volume. Previous SQL Ser
 
 ### Try the AI workflow
 
-Send a JSON request to `POST http://localhost:5081/api/knowledge/documents`
+Create a policy draft in the Knowledge Base page, or send a JSON request to `POST http://localhost:5081/api/knowledge/documents`
 
 ```json
 {
@@ -148,6 +174,10 @@ Send a JSON request to `POST http://localhost:5081/api/knowledge/documents`
 }
 ```
 
+The response contains a version ID. Submit it with `POST /api/knowledge/versions/{id}/submit`, then publish with `POST /api/knowledge/versions/{id}/publish`. A reviewer can return it with `POST /api/knowledge/versions/{id}/return`. Edit drafts with `PUT /api/knowledge/versions/{id}`. Create a revision with `POST /api/knowledge/documents/{documentId}/versions`. Existing indexed documents are imported as published versions at startup.
+
+Only published versions are indexed for retrieval. Publishing a revision replaces the previous indexed version after embeddings are ready. The editorial stages are a development workflow and do not establish reviewer identities.
+
 Then call `POST /api/ai/ask` on the AI service
 
 ```json
@@ -155,6 +185,8 @@ Then call `POST /api/ai/ask` on the AI service
 ```
 
 Use `POST /api/ai/agent` to ask about a ticket and the relevant policy. The agent can read tickets and search knowledge. Ticket changes also trigger summary generation when the model key and Kafka are configured. Read a summary with `GET /api/ai/summaries/{ticketId}`.
+
+On a staff ticket details page, generate an AI response suggestion. The suggestion includes a proposed category, priority, draft and source passages. Using the draft copies it into the reply field for manual editing and sending. It does not change ticket classification or send a reply automatically. The equivalent endpoint is `POST /api/ai/tickets/{ticketId}/suggestion`.
 
 Sample requests are available in `src/AI.Service/AI.Service.http`.
 
@@ -181,6 +213,35 @@ To run the APIs from the command line with infrastructure in Docker, set `ASPNET
 The current database initialization is intended for the development MVP. Compose and provider-backed workflows require an integration run on a machine with Docker and a configured model provider.
 
 ## Demo scenario
+
+### Ticket service levels and history
+
+New tickets start with Normal priority. The staff ticket page lets you change priority and shows first-response and resolution deadlines, their current state, and a history of ticket changes.
+
+| Priority | First response | Resolution |
+| --- | --- | --- |
+| Low | 8 hours | 72 hours |
+| Normal | 4 hours | 24 hours |
+| High | 1 hour | 8 hours |
+| Urgent | 15 minutes | 4 hours |
+
+Targets use elapsed time from creation in UTC. Changing priority recalculates deadlines from creation. The first staff reply completes the response target. Resolving completes the resolution target. Reopening clears the resolution timestamp and retains the original deadline.
+
+Existing tickets are marked Not tracked because their historical response and resolution timestamps are unavailable. New history entries are recorded alongside ticket changes.
+
+### Local models with Ollama
+
+For local inference without API usage charges, install Ollama and download a chat model and an embedding model. The supplied override uses `qwen2.5:7b` and `nomic-embed-text`.
+
+```powershell
+ollama pull qwen2.5:7b
+ollama pull nomic-embed-text
+docker compose -f compose.yaml -f compose.ollama.yaml up --build -d
+```
+
+Docker Desktop must be able to reach Ollama at `host.docker.internal:11434`. Local inference uses your computer's resources and may be slower on CPU. The override uses a separate knowledge database with 768-dimensional embeddings. When changing embedding models, re-index the policies in a separate database so queries and documents use the same model.
+
+The default Compose configuration continues to use the configured hosted provider. The Ollama override uses the local server and needs no paid API key.
 
 Create a refund ticket, observe its event and live update, then ask the assistant to summarize the ticket and retrieve the relevant refund policy with a source reference.
 

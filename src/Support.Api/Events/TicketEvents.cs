@@ -13,9 +13,18 @@ public sealed class TicketHub : Hub { }
 
 public sealed class TicketChanges(SupportDbContext db, IHubContext<TicketHub> hub, ILogger<TicketChanges> logger)
 {
-    public async Task SaveAsync(Ticket ticket, string type, CancellationToken ct)
+    public async Task SaveAsync(Ticket ticket, string type, CancellationToken ct, string? detail = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        ticket.RecordChange(type, detail ?? type switch
+        {
+            "TicketCreated" => "Ticket created",
+            "TicketStatusChanged" or "TicketReopened" => $"Status: {ticket.Status}",
+            "TicketAssigned" => $"Assignment: {ticket.AssignedTo ?? "Unassigned"}",
+            "TicketPriorityChanged" => $"Priority: {ticket.Priority}",
+            "TicketCustomerUpdated" => "Customer linked",
+            _ => type
+        });
         await db.SaveChangesAsync(ct);
         var evt = new TicketEvent(Guid.NewGuid(), type, ticket.Id, ticket.Status.ToString(), DateTimeOffset.UtcNow);
         db.OutboxMessages.Add(new OutboxMessage

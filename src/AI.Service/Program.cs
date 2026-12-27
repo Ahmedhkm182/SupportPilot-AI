@@ -3,7 +3,8 @@ using AI.Service;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHttpClient("model", client => client.Timeout = TimeSpan.FromSeconds(90));
+var modelTimeout = builder.Configuration.GetValue<int?>("AI:TimeoutSeconds") ?? 90;
+builder.Services.AddHttpClient("model", client => client.Timeout = TimeSpan.FromSeconds(modelTimeout));
 builder.Services.AddHttpClient("support", client =>
     client.BaseAddress = new Uri(builder.Configuration["Support:BaseUrl"] ?? "http://localhost:5080/"));
 builder.Services.AddSingleton<ModelClient>();

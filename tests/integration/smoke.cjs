@@ -6,7 +6,7 @@ async function post(url, body) {
   const response = await fetch(url, { method: 'POST',
     headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
 async function main() {
@@ -50,9 +50,13 @@ async function main() {
   socket.close();
   const doc = await post(ai + '/api/knowledge/documents', {
     title: 'Refund policy', text: 'Unopened items can be returned within 14 days.' });
-  assert.ok(doc.chunks > 0);
+  assert.equal(doc.state, 'Draft');
+  await post(ai + `/api/knowledge/versions/${doc.id}/submit`, {});
+  await post(ai + `/api/knowledge/versions/${doc.id}/publish`, {});
   const answer = await post(ai + '/api/ai/ask', { question: 'When can I return an unopened item?' });
   assert.ok(answer.sources.length > 0);
+  const suggestion = await post(ai + `/api/ai/tickets/${ticketId}/suggestion`, {});
+  assert.ok(suggestion.draft && suggestion.sources.length);
   const agent = await post(ai + '/api/ai/agent', {
     question: `Summarize ticket ${ticketId} and find the refund policy.` });
   assert.ok(agent.answer);
@@ -63,6 +67,6 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
   assert.ok(summary?.summary);
-  console.log('PASS: tickets, SignalR, RAG sources, agent tools, Kafka summary');
+  console.log('PASS: tickets, SignalR, policy publishing, RAG sources, suggestions, agent tools, Kafka summary');
 }
 main().catch(error => { console.error(error); process.exit(1); });
